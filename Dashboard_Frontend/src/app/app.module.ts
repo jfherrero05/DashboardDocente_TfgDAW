@@ -1,6 +1,6 @@
 import { NgModule, ErrorHandler } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
-import { HttpClientModule } from '@angular/common/http'; 
+import { HTTP_INTERCEPTORS, HttpClientModule } from '@angular/common/http'; 
 import { FormsModule } from '@angular/forms'; // Necesario para los formularios
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
@@ -15,6 +15,7 @@ import { LoginComponent } from './features/auth/login/login.component';
 import { RegisterComponent } from './features/auth/register/register.component';
 import { ForgotPasswordComponent } from './features/auth/forgot-password/forgot-password.component';
 import { ResetPasswordComponent } from './features/auth/reset-password/reset-password.component';
+import { AuthInterceptor } from './core/interceptors/auth.interceptor';
 
 @NgModule({
   declarations: [
@@ -22,7 +23,6 @@ import { ResetPasswordComponent } from './features/auth/reset-password/reset-pas
     CalendarioComponent,
     CrearTareaComponent,
     CalendarioSemanalComponent,
-    AjustesComponent,
     AjustesComponent,
     ErrorModalComponent,
     LoginComponent,
@@ -38,7 +38,8 @@ import { ResetPasswordComponent } from './features/auth/reset-password/reset-pas
   ],
   providers: [
     ModalService,
-    { provide: ErrorHandler, useClass: GlobalErrorHandler }
+    { provide: ErrorHandler, useClass: GlobalErrorHandler },
+    { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true }
   ],
   bootstrap: [AppComponent]
 })

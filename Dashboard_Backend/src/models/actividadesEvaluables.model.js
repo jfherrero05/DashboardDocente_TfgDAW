@@ -3,10 +3,9 @@ const pool = require('../db/pool');
 
 // 1. OBTENER TODAS (GET)
 // Adaptado para traer el color y nombre de la asignatura
-const getAllActividadesEvaluables = async function () {
+const getAllActividadesEvaluables = async function (userId) {
   const sql = `
     SELECT 
-      ae.id_actividad, 
       ae.id_actividad, 
       ae.titulo, 
       ae.descripcion, 
@@ -28,12 +27,14 @@ const getAllActividadesEvaluables = async function () {
     JOIN usuario u ON ae.creado_por = u.id_usuario
     LEFT JOIN actividad_mencion am ON ae.id_actividad = am.id_actividad
     LEFT JOIN usuario dm ON am.id_docente = dm.id_usuario
+    WHERE ae.creado_por = ?
+       OR ae.id_actividad IN (SELECT id_actividad FROM actividad_mencion WHERE id_docente = ?)
     GROUP BY ae.id_actividad
     ORDER BY ae.fecha_inicio ASC
   `;
   
   try {
-    const [rows] = await pool.query(sql);
+    const [rows] = await pool.query(sql, [userId, userId]);
     return rows;
   } catch (error) {
     throw error;
@@ -131,48 +132,94 @@ const updateActividadEvaluable = async function (id, datos) {
 const checkAulaConflict = async function (aula, fechaInicio, fechaFin, excludeId = null) {
   if (!aula) return false;
 
+  console.log('--- DEBUG checkAulaConflict ---');
+  const start = new Date(fechaInicio);
+  const end = new Date(fechaFin);
+  console.log('Checking:', aula, start, end);
+
+  // Normalizar nombres de aula para comparación (Ej: "Aula 22" vs "22")
+  const nombreSimple = aula.replace(/^Aula\s+/i, '').trim();
+  const variantes = [aula, nombreSimple, `Aula ${nombreSimple}`];
+  const variantesUnicas = [...new Set(variantes)];
+
   let sql = `
-    SELECT * FROM actividad_evaluable 
-    WHERE aula = ? 
+    SELECT id_actividad FROM actividad_evaluable 
+    WHERE aula IN (?) 
     AND fecha_inicio < ? 
     AND fecha_fin > ?
   `;
   
-  const params = [aula, fechaFin, fechaInicio];
+  const params = [variantesUnicas, end, start]; 
 
   if (excludeId) {
     sql += ' AND id_actividad != ?';
     params.push(excludeId);
   }
 
-  const [rows] = await pool.query(sql, params);
-  return rows.length > 0;
+  try {
+    const [rows] = await pool.query(sql, params);
+    console.log('Conflict rows found:', rows.length);
+    return rows.length > 0;
+  } catch (error) {
+    console.error('Error en checkAulaConflict:', error);
+    throw error;
+  }
 };
 
 // 7. GET AULAS DISPONIBLES
 const getAvailableAulas = async function (fecha, horaInicio, horaFin) {
+  const inicioStr = `${fecha}T${horaInicio}:00`;
+  const finStr = `${fecha}T${horaFin}:00`;
+  
+  const inicio = new Date(inicioStr);
+  const fin = new Date(finStr);
+
+  console.log('--- DEBUG getAvailableAulas ---');
+  console.log('Buscando ocupadas entre:', inicio, 'y', fin);
+
   // 1. Obtener aulas ocupadas
   const sqlOcupadas = `
     SELECT DISTINCT aula 
     FROM actividad_evaluable 
     WHERE aula IS NOT NULL 
-    AND (
-      (fecha_inicio < ? AND fecha_fin > ?)
-    )
+    AND (fecha_inicio < ? AND fecha_fin > ?)
   `;
-  // La lógica de coincidencia de fechas asume que 'fecha' ya está en fecha_inicio/fecha_fin
-  // Pero necesitamos construir datetime completos para la comparación
-  const inicio = `${fecha} ${horaInicio}:00`;
-  const fin = `${fecha} ${horaFin}:00`;
-
-  const [ocupadas] = await pool.query(sqlOcupadas, [fin, inicio]);
-  const aulasOcupadas = ocupadas.map(row => row.aula);
-
-  // 2. Obtener todas las aulas
-  const [todas] = await pool.query('SELECT nombre FROM aulas');
   
-  // 3. Filtrar
-  return todas.filter(a => !aulasOcupadas.includes(a.nombre));
+  try {
+      const [ocupadas] = await pool.query(sqlOcupadas, [fin, inicio]);
+      const aulasOcupadas = ocupadas.map(row => row.aula);
+      
+      console.log('Aulas ocupadas encontradas (Raw):', aulasOcupadas);
+
+      // Normalizar lista de ocupadas para incluir variantes
+      const ocupadasSet = new Set();
+      aulasOcupadas.forEach(a => {
+           if (!a) return;
+           const s = a.trim();
+           const simple = s.replace(/^Aula\s+/i, '');
+           ocupadasSet.add(s.toLowerCase());
+           ocupadasSet.add(simple.toLowerCase());
+           ocupadasSet.add(`aula ${simple}`.toLowerCase());
+      });
+
+      // 2. Obtener todas las aulas
+      const [todas] = await pool.query('SELECT nombre FROM aulas');
+      
+      // 3. Filtrar
+      const disponibles = todas.filter(a => {
+          const nombre = a.nombre.trim().toLowerCase();
+          const simple = nombre.replace(/^aula\s+/i, '');
+          // Si el nombre, o su versión simple, están en el set de ocupadas -> Fuera
+          if (ocupadasSet.has(nombre)) return false;
+          if (ocupadasSet.has(simple)) return false;
+          return true;
+      });
+      
+      return disponibles;
+  } catch (error) {
+      console.error('Error en getAvailableAulas:', error);
+      throw error;
+  }
 };
 
 module.exports = {

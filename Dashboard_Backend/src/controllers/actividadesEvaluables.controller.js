@@ -4,9 +4,11 @@ exports.createActividad = async (req, res) => {
     try {
         const { 
             titulo, descripcion, aula, fecha_inicio, fecha_fin, 
-            id_tipo, id_estado, id_asignacion, creado_por,
-            peso, id_periodo, menciones // <--- AÑADIDO
+            id_tipo, id_estado, id_asignacion, // creado_por ya no se lee del body
+            peso, id_periodo, menciones 
         } = req.body;
+
+        const creado_por = req.usuarioId; // <-- USAR ID DEL TOKEN
 
         if (!titulo || !id_asignacion || !id_tipo) {
             return res.status(400).json({ message: 'Faltan datos obligatorios' });
@@ -24,7 +26,7 @@ exports.createActividad = async (req, res) => {
             titulo, descripcion, aula, fecha_inicio, fecha_fin, 
             id_tipo, id_estado, id_asignacion, creado_por, 
             peso: peso || 0, id_periodo: id_periodo || null,
-            menciones // <--- PASAR AL MODELO
+            menciones 
         });
 
         res.json({ id: nuevaActividad.id_actividad, titulo, message: 'Actividad creada' });
@@ -36,7 +38,8 @@ exports.createActividad = async (req, res) => {
 
 exports.getActividades = async (req, res) => {
     try {
-        const rows = await model.getAllActividadesEvaluables();
+        const userId = req.usuarioId; // Obtenido del token
+        const rows = await model.getAllActividadesEvaluables(userId);
         res.json(rows);
     } catch (error) {
         return res.status(500).json({ message: 'Error obteniendo actividades', error });

@@ -88,7 +88,7 @@
 
     <div class="modal-body" *ngIf="modoModal === 'VER' && tareaSeleccionada">
       <h3>{{ tareaSeleccionada.titulo }}</h3>
-      <p><strong>Hora:</strong> {{ tareaSeleccionada.hora }}</p>
+      <p><strong>Hora:</strong> {{ tareaSeleccionada.hora }} <span *ngIf="tareaSeleccionada.horaFin"> - {{ tareaSeleccionada.horaFin }}</span></p>
       <p><strong>Aula:</strong> {{ tareaSeleccionada.aula || 'Sin aula' }}</p>
       <p *ngIf="tareaSeleccionada.original?.nombres_menciones"><strong>Menciones:</strong> {{ tareaSeleccionada.original.nombres_menciones }}</p>
       <p>{{ tareaSeleccionada.descripcion }}</p>

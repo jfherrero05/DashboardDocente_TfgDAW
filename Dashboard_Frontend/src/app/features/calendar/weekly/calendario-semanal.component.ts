@@ -174,6 +174,7 @@ export class CalendarioSemanalComponent implements OnInit {
             aula: t.aula, // Recuperado
             descripcion: t.descripcion,
             hora: this.formatTime(f),
+            horaFin: t.fecha_fin ? this.formatTime(new Date(t.fecha_fin)) : '', // Calculamos hora fin
             original: t,
             esMencion: false
           };
