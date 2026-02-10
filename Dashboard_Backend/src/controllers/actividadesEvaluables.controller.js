@@ -5,7 +5,7 @@ exports.createActividad = async (req, res) => {
         const { 
             titulo, descripcion, aula, fecha_inicio, fecha_fin, 
             id_tipo, id_estado, id_asignacion, // creado_por ya no se lee del body
-            peso, id_periodo, menciones 
+            peso, id_periodo, menciones, color
         } = req.body;
 
         const creado_por = req.usuarioId; // <-- USAR ID DEL TOKEN
@@ -26,13 +26,13 @@ exports.createActividad = async (req, res) => {
             titulo, descripcion, aula, fecha_inicio, fecha_fin, 
             id_tipo, id_estado, id_asignacion, creado_por, 
             peso: peso || 0, id_periodo: id_periodo || null,
-            menciones 
+            menciones, color
         });
 
         res.json({ id: nuevaActividad.id_actividad, titulo, message: 'Actividad creada' });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error interno', error });
+        console.error("Create Error:", error);
+        return res.status(500).json({ message: 'Error interno', error: error.message, sql: error.sqlMessage });
     }
 };
 
@@ -83,7 +83,7 @@ exports.updateActividad = async (req, res) => {
         const { id } = req.params;
         const { 
             titulo, descripcion, aula, fecha_inicio, fecha_fin, 
-            id_tipo, id_estado, id_asignacion, peso, id_periodo, menciones // <--- AÑADIDO
+            id_tipo, id_estado, id_asignacion, peso, id_periodo, menciones, color // <--- AÑADIDO
         } = req.body;
 
         // CHECK CONFLICTO AULA (Excluyendo la propia actividad)
@@ -98,7 +98,7 @@ exports.updateActividad = async (req, res) => {
             titulo, descripcion, aula, fecha_inicio, fecha_fin, 
             id_tipo, id_estado, id_asignacion, peso: peso || 0, 
             id_periodo: id_periodo || null,
-            menciones // <--- PASAR AL MODELO
+            menciones, color // <--- PASAR AL MODELO
         });
 
         if (!actualizado) {
@@ -107,7 +107,53 @@ exports.updateActividad = async (req, res) => {
 
         res.json({ message: 'Actividad actualizada correctamente' });
     } catch (error) {
-        console.error(error);
-        return res.status(500).json({ message: 'Error al actualizar', error });
+        console.error("Update Error:", error);
+        return res.status(500).json({ message: 'Error al actualizar', error: error.message, sql: error.sqlMessage });
+    }
+};
+
+// CHECK TEACHER AVAILABILITY
+exports.checkTeacherAvailability = async (req, res) => {
+    try {
+        const { id_docentes, fecha_inicio, fecha_fin } = req.body;
+
+        if (!id_docentes || !Array.isArray(id_docentes) || id_docentes.length === 0) {
+            return res.json({ available: true, conflicts: [] });
+        }
+
+        if (!fecha_inicio || !fecha_fin) {
+            return res.status(400).json({ message: 'Faltan parámetros: fecha_inicio, fecha_fin' });
+        }
+
+        const conflicts = await model.getTeacherConflicts(id_docentes, fecha_inicio, fecha_fin);
+
+        // Group conflicts by teacher
+        const conflictsByTeacher = {};
+        conflicts.forEach(c => {
+            if (!conflictsByTeacher[c.id_usuario]) {
+                conflictsByTeacher[c.id_usuario] = {
+                    id_usuario: c.id_usuario,
+                    nombre: c.nombre,
+                    apellidos: c.apellidos,
+                    tareas: []
+                };
+            }
+            conflictsByTeacher[c.id_usuario].tareas.push({
+                id_actividad: c.id_actividad,
+                titulo: c.titulo,
+                fecha_inicio: c.fecha_inicio,
+                fecha_fin: c.fecha_fin
+            });
+        });
+
+        const conflictList = Object.values(conflictsByTeacher);
+
+        res.json({
+            available: conflictList.length === 0,
+            conflicts: conflictList
+        });
+    } catch (error) {
+        console.error("Check Availability Error:", error);
+        return res.status(500).json({ message: 'Error verificando disponibilidad', error: error.message });
     }
 };

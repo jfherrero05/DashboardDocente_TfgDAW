@@ -15,6 +15,7 @@ const getAllActividadesEvaluables = async function (userId) {
       ae.id_tipo,
       ae.id_estado,
       ae.creado_por,
+      ae.color,
       -- Datos extra útiles para el calendario
       asi.nombre as nombre_asignatura,
       asi.color as color_asignatura,
@@ -46,8 +47,8 @@ const getAllActividadesEvaluables = async function (userId) {
 const createActividadEvaluable = async function (datos) {
   const sql = `
     INSERT INTO actividad_evaluable 
-    (titulo, descripcion, aula, fecha_inicio, fecha_fin, id_tipo, id_estado, id_asignacion, creado_por) 
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    (titulo, descripcion, aula, fecha_inicio, fecha_fin, id_tipo, id_estado, id_asignacion, creado_por, color) 
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `;
   
   try {
@@ -60,7 +61,8 @@ const createActividadEvaluable = async function (datos) {
       datos.id_tipo,
       datos.id_estado,
       datos.id_asignacion,
-      datos.creado_por
+      datos.creado_por,
+      datos.color || '#e3f2fd'
     ]);
 
     const idActividad = result.insertId;
@@ -104,12 +106,12 @@ const updateActividadEvaluable = async function (id, datos) {
   const sql = `
     UPDATE actividad_evaluable SET
       titulo = ?, descripcion = ?, aula = ?, fecha_inicio = ?, fecha_fin = ?,
-      id_tipo = ?, id_estado = ?, id_asignacion = ?
+      id_tipo = ?, id_estado = ?, id_asignacion = ?, color = ?
     WHERE id_actividad = ?
   `;
   const [result] = await pool.query(sql, [
     datos.titulo, datos.descripcion, datos.aula || null, datos.fecha_inicio, datos.fecha_fin,
-    datos.id_tipo, datos.id_estado, datos.id_asignacion, id
+    datos.id_tipo, datos.id_estado, datos.id_asignacion, datos.color || '#e3f2fd', id
   ]);
 
   // ACTUALIZAR MENCIONES (Borrar e insertar nuevas)
@@ -222,6 +224,48 @@ const getAvailableAulas = async function (fecha, horaInicio, horaFin) {
   }
 };
 
+// 8. CHECK TEACHER CONFLICTS
+const getTeacherConflicts = async function (idDocentes, fechaInicio, fechaFin) {
+  if (!idDocentes || idDocentes.length === 0) return [];
+
+  const inicio = new Date(fechaInicio);
+  const fin = new Date(fechaFin);
+
+  console.log('--- DEBUG getTeacherConflicts ---');
+  console.log('Checking teachers:', idDocentes);
+  console.log('Time range:', inicio, 'to', fin);
+
+  const sql = `
+    SELECT DISTINCT
+      u.id_usuario,
+      u.nombre,
+      u.apellidos,
+      ae.id_actividad,
+      ae.titulo,
+      ae.fecha_inicio,
+      ae.fecha_fin
+    FROM usuario u
+    JOIN actividad_evaluable ae ON (
+      ae.creado_por = u.id_usuario 
+      OR ae.id_actividad IN (
+        SELECT id_actividad FROM actividad_mencion WHERE id_docente = u.id_usuario
+      )
+    )
+    WHERE u.id_usuario IN (?)
+    AND ae.fecha_inicio < ?
+    AND ae.fecha_fin > ?
+  `;
+
+  try {
+    const [rows] = await pool.query(sql, [idDocentes, fin, inicio]);
+    console.log('Conflicts found:', rows.length);
+    return rows;
+  } catch (error) {
+    console.error('Error en getTeacherConflicts:', error);
+    throw error;
+  }
+};
+
 module.exports = {
   getAllActividadesEvaluables,
   createActividadEvaluable,
@@ -229,5 +273,6 @@ module.exports = {
   deleteActividadEvaluable,
   updateActividadEvaluable,
   checkAulaConflict,
-  getAvailableAulas
+  getAvailableAulas,
+  getTeacherConflicts
 };

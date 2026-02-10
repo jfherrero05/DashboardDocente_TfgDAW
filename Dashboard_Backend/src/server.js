@@ -28,6 +28,7 @@ const actividadesEvaluablesRouter = require('./routes/actividadesEvaluables.rout
 const matriculasRouter            = require('./routes/matriculas.routes');
 const calificacionesRouter        = require('./routes/calificaciones.routes');
 const authRouter                  = require('./routes/auth.routes');
+const importRouter                = require('./routes/import.routes');
 
 // OJO: Si tienes un archivo de rutas para aulas, impórtalo aquí. 
 // Si no lo tienes creado aún, comenta esta línea o dará error.
@@ -50,6 +51,7 @@ app.use('/api/actividades', actividadesEvaluablesRouter); // Pongo las dos por s
 app.use('/api/matriculas', matriculasRouter);
 app.use('/api/calificaciones', calificacionesRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/import', importRouter);
 
 // --- RUTA EXTRA PARA AULAS (Si no tienes archivo de rutas aun) ---
 // Si no tienes 'src/routes/aulas.routes.js', descomenta esto para que el desplegable no falle:

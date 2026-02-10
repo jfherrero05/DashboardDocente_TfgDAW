@@ -53,7 +53,7 @@ exports.importFile = async (req, res) => {
                 `INSERT INTO actividad_evaluable 
                 (titulo, descripcion, aula, fecha_inicio, fecha_fin, id_tipo, id_estado, id_asignacion, creado_por) 
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                [titulo, descripcion, aula, fechaInicioSQL, fechaFinSQL, 1, 1, 1, 1] // id_tipo=1 (Examen/Tarea?), id_asignacion=1 (Default), user=1
+                [titulo, descripcion, aula, fechaInicioSQL, fechaFinSQL, 1, 1, 1, req.usuarioId] // id_tipo=1, id_asignacion=1, user=req.usuarioId
             );
             insertados++;
         }

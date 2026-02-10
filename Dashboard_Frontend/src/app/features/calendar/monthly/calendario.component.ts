@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CalendarService } from '../../../../services/calendar.service';
 import { Router } from '@angular/router';
 import { ThemeService } from '../../../../services/theme.service';
@@ -8,7 +8,8 @@ import { AuthService } from '../../../core/services/auth.service';
 @Component({
   selector: 'app-calendario',
   templateUrl: './calendario.component.html',
-  styleUrls: ['./calendario.component.scss']
+  styleUrls: ['./calendario.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CalendarioComponent implements OnInit {
 
@@ -57,10 +58,16 @@ export class CalendarioComponent implements OnInit {
   busqueda = { fecha: '', inicio: '', fin: '' };
   aulasDisponibles: any[] | null = null;
 
+  // CONFLICT MODAL
+  modalConflictoAbierto = false;
+  conflictos: any[] = [];
+  payloadPendiente: any = null;
+
   formularioTarea = {
     id: null as number | null,
-    titulo: '', descripcion: '', 
+    titulo: '', descripcion: '',
     aula: '', menciones: [] as number[],
+    color: '#e3f2fd', // DEFAULT COLOR
     fecha: '', horaInicio: '', horaFin: '', id_modulo_seleccionado: null as number | null, id_tipo: null as number | null
   };
 
@@ -108,31 +115,71 @@ export class CalendarioComponent implements OnInit {
   }
   
   cerrarModal() { this.modalAbierto = false; }
+  cerrarModalConflicto() { this.modalConflictoAbierto = false; this.payloadPendiente = null; this.conflictos = []; }
 
   guardarTarea() {
+    if (!this.formularioTarea.fecha || !this.formularioTarea.horaInicio) {
+        alert('Por favor, completa fecha y hora de inicio.'); return;
+    }
     const fSQL = `${this.formularioTarea.fecha} ${this.formularioTarea.horaInicio}:00`;
-    const fSQLFin = this.formularioTarea.horaFin ? `${this.formularioTarea.fecha} ${this.formularioTarea.horaFin}:00` : fSQL; // Si no hay fin, igual a inicio
+    const fSQLFin = this.formularioTarea.horaFin ? `${this.formularioTarea.fecha} ${this.formularioTarea.horaFin}:00` : fSQL;
     
-    const p = {
-      titulo: this.formularioTarea.titulo,
-      descripcion: this.formularioTarea.descripcion,
-      aula: this.formularioTarea.aula, 
-      fecha_inicio: fSQL, fecha_fin: fSQLFin,
-      id_tipo: this.formularioTarea.id_tipo, id_asignacion: this.formularioTarea.id_modulo_seleccionado,
-      id_estado: 1, creado_por: 1
+    const payload = {
+        titulo: this.formularioTarea.titulo,
+        descripcion: this.formularioTarea.descripcion,
+        aula: this.formularioTarea.aula,
+        menciones: this.formularioTarea.menciones,
+        color: this.formularioTarea.color,
+        fecha_inicio: fSQL, fecha_fin: fSQLFin,
+        id_tipo: this.formularioTarea.id_tipo, id_asignacion: this.formularioTarea.id_modulo_seleccionado,
+        id_estado: 1, creado_por: 1
     };
 
+    // CHECK TEACHER AVAILABILITY IF MENTIONS EXIST
+    if (this.modoModal === 'CREAR' && this.formularioTarea.menciones.length > 0) {
+      this.calendarService.checkTeacherAvailability({
+        id_docentes: this.formularioTarea.menciones,
+        fecha_inicio: fSQL,
+        fecha_fin: fSQLFin
+      }).subscribe({
+        next: (result) => {
+          if (result.available) {
+            this.ejecutarGuardado(payload);
+          } else {
+            this.conflictos = result.conflicts;
+            this.payloadPendiente = payload;
+            this.modalConflictoAbierto = true;
+          }
+        },
+        error: (err) => {
+          console.error('Error checking availability:', err);
+          this.ejecutarGuardado(payload); // Proceed with saving even if availability check fails
+        }
+      });
+    } else {
+      this.ejecutarGuardado(payload);
+    }
+  }
+
+  private ejecutarGuardado(payload: any) {
     const obs = this.modoModal === 'CREAR' 
-      ? this.calendarService.createActividad(p) 
-      : this.calendarService.updateActividad(this.formularioTarea.id!, p);
+      ? this.calendarService.createActividad(payload)
+      : this.calendarService.updateActividad(this.formularioTarea.id!, payload);
 
     obs.subscribe({
       next: () => { 
-        this.cerrarModal(); 
+        this.cerrarModal();
+        this.cerrarModalConflicto();
         this.cargarEventos(); 
       },
-      error: (e) => this.modalService.open('Error al guardar: ' + e.message, 'error')
+      error: (e: any) => this.modalService.open('Error al guardar: ' + e.message, 'error')
     });
+  }
+
+  crearDeTodosFormas() {
+    if (this.payloadPendiente) {
+      this.ejecutarGuardado(this.payloadPendiente);
+    }
   }
 
   activarModoEdicion() { 
@@ -195,7 +242,7 @@ export class CalendarioComponent implements OnInit {
   private resetearFormulario() {
     // Default date to selected month/day or today
     const hoy = new Date().toISOString().split('T')[0];
-    this.formularioTarea = { id: null, titulo: '', descripcion: '', aula: '', menciones: [], fecha: hoy, horaInicio: '09:00', horaFin: '', id_modulo_seleccionado: null, id_tipo: null };
+    this.formularioTarea = { id: null, titulo: '', descripcion: '', aula: '', menciones: [], color: '#e3f2fd', fecha: hoy, horaInicio: '09:00', horaFin: '', id_modulo_seleccionado: null, id_tipo: null };
   }
 
   private cargarDatosEnFormulario(t: any) {
@@ -211,6 +258,7 @@ export class CalendarioComponent implements OnInit {
     this.formularioTarea = { 
       id: t.id_actividad || t.id, titulo: t.titulo, descripcion: t.descripcion, 
       aula: t.aula, menciones: mencionesIds,
+      color: t.color || '#e3f2fd', // LOAD COLOR
       fecha: f.toISOString().split('T')[0], 
       horaInicio: f.getHours().toString().padStart(2, '0') + ':' + f.getMinutes().toString().padStart(2, '0'), 
       horaFin: fFin.getHours().toString().padStart(2, '0') + ':' + fFin.getMinutes().toString().padStart(2, '0'),

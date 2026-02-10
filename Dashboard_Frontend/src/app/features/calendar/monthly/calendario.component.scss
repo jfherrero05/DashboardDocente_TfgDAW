@@ -106,10 +106,10 @@
     .calendar-grid {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
-        grid-template-rows: 40px repeat(5, 1fr); /* Cabecera + 5 filas */
+        grid-template-rows: 40px repeat(6, 120px); /* 6 rows to show all weeks, reduced height */
         flex: 1; min-height: 0; 
         background: white; border-radius: 12px; border: 1px solid #e9ecef; box-shadow: 0 2px 4px rgba(0,0,0,0.03);
-        overflow: hidden;
+        overflow-y: auto; /* Allow scrolling if needed */
 
         /* Cabecera días */
         .day-header {
@@ -122,8 +122,10 @@
         .cal-cell {
             border-right: 1px solid #e0e0e0; border-bottom: 1px solid #e0e0e0;
             position: relative; background-color: #fff; 
-            padding: 8px; /* Un poco más de padding */
+            padding: 8px;
             display: flex; flex-direction: column;
+            height: 120px; /* Match grid row height */
+            overflow: hidden; /* Prevent content overflow */
             
             &:hover { background-color: #fafafa; }
 
@@ -139,16 +141,26 @@
 
             .eventos-container {
                 /* margin-top: 25px; Ya no hace falta tanto margen si el número está en el flujo */
-                display: flex; flex-direction: column; gap: 3px; overflow-y: auto; flex:1;
+                display: flex; flex-direction: column; gap: 2px; 
+                overflow-y: auto; /* Enable scrolling */
+                overflow-x: hidden; /* Hide horizontal overflow */
+                flex: 1;
+                max-height: 85px; /* Limit height to allow scrolling */
                 
                 .evento-chip {
-                    background-color: #4285f4; color: white; padding: 2px 5px; border-radius: 3px;
-                    font-size: 0.75rem; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden;
+                    background-color: #4285f4; color: white; 
+                    padding: 1px 4px; /* Reduced padding */
+                    border-radius: 3px;
+                    font-size: 0.7rem; /* Smaller font */
+                    font-weight: 500; cursor: pointer; 
+                    white-space: nowrap; overflow: hidden;
+                    text-overflow: ellipsis; /* Show ... for long text */
                     box-shadow: none; transition: background 0.1s;
                     display: flex; justify-content: space-between;
+                    min-height: 16px; /* Minimum height for clickability */
                     
                     &:hover { background-color: #3367d6; }
-                    .evento-hora { font-weight: 700; margin-right: 4px; }
+                    .evento-hora { font-weight: 700; margin-right: 4px; font-size: 0.68rem; }
                 }
             }
         }

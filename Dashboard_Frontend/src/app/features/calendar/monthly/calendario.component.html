@@ -56,6 +56,7 @@
                *ngFor="let evento of celda.eventos"
                [title]="evento.titulo + ': ' + evento.descripcion"
                [class.task-mention]="evento.esMencion"
+               [style.borderLeft]="'6px solid ' + (evento.color || '#2196F3')"
                (click)="abrirModalVer(evento)">
             
             <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display:flex; gap:5px; align-items:center;">
@@ -123,6 +124,10 @@
            <div class="form-group half">
              <label>Aula</label>
              <input type="text" [(ngModel)]="formularioTarea.aula" name="aula" placeholder="Ej: A102">
+           </div>
+           <div class="form-group half">
+             <label>Color</label>
+             <input type="color" [(ngModel)]="formularioTarea.color" name="color" style="height: 40px; padding: 2px; width: 100%;">
            </div>
            <div class="form-group half">
              <label>Tipo</label>
@@ -257,6 +262,34 @@
     </div>
     <div class="modal-footer">
        <button class="btn-primary" (click)="cerrarModalMenciones()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONFLICTO DE PROFESORES -->
+<div class="modal-overlay" *ngIf="modalConflictoAbierto" (click)="cerrarModalConflicto()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>⚠️ Conflicto de Horario</h2>
+      <button class="close-btn" (click)="cerrarModalConflicto()">✕</button>
+    </div>
+    <div style="margin-bottom: 15px;">
+      <p><strong>Los siguientes profesores ya tienen tareas asignadas en este horario:</strong></p>
+      <div class="conflict-list" style="max-height: 300px; overflow-y: auto;">
+        <div *ngFor="let c of conflictos" style="margin: 10px 0; padding: 10px; background: #fff3cd; border-left: 4px solid #ff9800; border-radius: 4px;">
+          <strong style="font-size: 1.1em;">{{ c.nombre }} {{ c.apellidos }}</strong>
+          <ul style="margin: 5px 0 0 20px; list-style-type: disc;">
+            <li *ngFor="let tarea of c.tareas" style="margin: 3px 0;">
+              <strong>{{ tarea.titulo }}</strong><br>
+              <small>{{ tarea.fecha_inicio | date:'short' }} - {{ tarea.fecha_fin | date:'short' }}</small>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div style="display: flex; gap: 10px; justify-content: flex-end;">
+      <button class="btn-cancel" (click)="cerrarModalConflicto()">Cancelar</button>
+      <button class="btn-save" (click)="crearDeTodosFormas()" style="background: #ff9800;">Crear de todos modos</button>
     </div>
   </div>
 </div>

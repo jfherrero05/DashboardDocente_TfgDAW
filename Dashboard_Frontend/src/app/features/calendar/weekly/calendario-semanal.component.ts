@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CalendarService } from '../../../../services/calendar.service';
 import { Router } from '@angular/router';
 import { ThemeService } from '../../../../services/theme.service';
@@ -8,7 +8,8 @@ import { AuthService } from '../../../core/services/auth.service';
 @Component({
   selector: 'app-calendario-semanal',
   templateUrl: './calendario-semanal.component.html',
-  styleUrls: ['./calendario-semanal.component.scss']
+  styleUrls: ['./calendario-semanal.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CalendarioSemanalComponent implements OnInit {
 
@@ -28,6 +29,11 @@ export class CalendarioSemanalComponent implements OnInit {
   archivoSeleccionado: File | null = null; // Nuevo
   urlImport: string = 'https://nuevaspro.edupage.org/timetable/'; // Default user url
 
+  // CONFLICT MODAL
+  modalConflictoAbierto = false;
+  conflictos: any[] = [];
+  payloadPendiente: any = null;
+
   // Busqueda
   modalBusquedaAbierto: boolean = false;
   busqueda = { fecha: '', inicio: '09:00', fin: '10:00' };
@@ -46,7 +52,8 @@ export class CalendarioSemanalComponent implements OnInit {
     id: null as number | null,
     titulo: '', descripcion: '', 
     aula: '', // <--- IMPORTANTE
-    menciones: [] as number[], // NUEVO
+    menciones: [] as number[],
+    color: '#e3f2fd', // NUEVO DEFAULT COLOR
     fecha: '', horaInicio: '', horaFin: '', id_modulo_seleccionado: null as number | null, id_tipo: null as number | null
   };
 
@@ -175,6 +182,7 @@ export class CalendarioSemanalComponent implements OnInit {
             descripcion: t.descripcion,
             hora: this.formatTime(f),
             horaFin: t.fecha_fin ? this.formatTime(new Date(t.fecha_fin)) : '', // Calculamos hora fin
+            color: t.color || '#e3f2fd', // <--- COLOR
             original: t,
             esMencion: false
           };
@@ -218,26 +226,64 @@ export class CalendarioSemanalComponent implements OnInit {
 
   guardarTarea() {
     const fSQL = `${this.formularioTarea.fecha} ${this.formularioTarea.horaInicio}:00`;
-    const fSQLFin = this.formularioTarea.horaFin ? `${this.formularioTarea.fecha} ${this.formularioTarea.horaFin}:00` : fSQL; // Si no hay fin, igual a inicio
-    // INCLUIMOS AULA EN EL PAYLOAD
+    const fSQLFin = this.formularioTarea.horaFin ? `${this.formularioTarea.fecha} ${this.formularioTarea.horaFin}:00` : fSQL;
+    
     const p = {
       titulo: this.formularioTarea.titulo,
       descripcion: this.formularioTarea.descripcion,
       aula: this.formularioTarea.aula, 
-      menciones: this.formularioTarea.menciones, // NUEVO
+      menciones: this.formularioTarea.menciones, 
+      color: this.formularioTarea.color,
       fecha_inicio: fSQL, fecha_fin: fSQLFin,
       id_tipo: this.formularioTarea.id_tipo, id_asignacion: this.formularioTarea.id_modulo_seleccionado,
       id_estado: 1, creado_por: 1
     };
-    const obs = this.modoModal === 'CREAR' ? this.calendarService.createActividad(p) : this.calendarService.updateActividad(this.formularioTarea.id!, p);
+
+    // CHECK TEACHER AVAILABILITY IF MENTIONS EXIST
+    if (this.modoModal === 'CREAR' && this.formularioTarea.menciones.length > 0) {
+      this.calendarService.checkTeacherAvailability({
+        id_docentes: this.formularioTarea.menciones,
+        fecha_inicio: fSQL,
+        fecha_fin: fSQLFin
+      }).subscribe({
+        next: (result) => {
+          if (result.available) {
+            // No conflicts, proceed
+            this.ejecutarGuardado(p);
+          } else {
+            // Show conflict modal
+            this.conflictos = result.conflicts;
+            this.payloadPendiente = p;
+            this.modalConflictoAbierto = true;
+          }
+        },
+        error: (err) => {
+          console.error('Error checking availability:', err);
+          // If check fails, proceed anyway with creation
+          this.ejecutarGuardado(p);
+        }
+      });
+    } else {
+      // No mentions or editing mode, proceed normally
+      this.ejecutarGuardado(p);
+    }
+  }
+
+  private ejecutarGuardado(payload: any) {
+    const obs = this.modoModal === 'CREAR' ? this.calendarService.createActividad(payload) : this.calendarService.updateActividad(this.formularioTarea.id!, payload);
     obs.subscribe({
       next: () => {
         this.cerrarModal();
+        this.cerrarModalConflicto(); // Close conflict modal if it was open
         this.cargarDatosSemana();
       },
       error: (err) => {
-        const msg = err.error?.message || 'Error al guardar la actividad';
-        this.modalService.open(msg, 'error');
+        console.error(err);
+        if (err.error?.message) {
+          this.modalService.open(err.error.message, 'error');
+        } else {
+          this.modalService.open('Error al guardar', 'error');
+        }
       }
     });
   }
@@ -281,7 +327,7 @@ export class CalendarioSemanalComponent implements OnInit {
     this.calendarService.getDocentes().subscribe((res: any) => this.listaDocentes = res.data);
   }
   private resetearFormulario() {
-    this.formularioTarea = { id: null, titulo: '', descripcion: '', aula: '', menciones: [], fecha: this.fechaSeleccionada.toISOString().split('T')[0], horaInicio: '09:00', horaFin: '', id_modulo_seleccionado: null, id_tipo: null };
+    this.formularioTarea = { id: null, titulo: '', descripcion: '', aula: '', menciones: [], color: '#e3f2fd', fecha: this.fechaSeleccionada.toISOString().split('T')[0], horaInicio: '09:00', horaFin: '', id_modulo_seleccionado: null, id_tipo: null };
   }
   private cargarDatosEnFormulario(t: any) {
     const o = t.original || t;
@@ -298,6 +344,7 @@ export class CalendarioSemanalComponent implements OnInit {
       id: o.id_actividad || o.id, titulo: o.titulo, descripcion: o.descripcion, 
       aula: o.aula, // RECUPERADO AL CARGAR
       menciones: mencionesIds,
+      color: o.color || '#e3f2fd', // <--- COLOR
       fecha: f.toISOString().split('T')[0], 
       horaInicio: f.getHours().toString().padStart(2, '0') + ':' + f.getMinutes().toString().padStart(2, '0'), 
       horaFin: fFin.getHours().toString().padStart(2, '0') + ':' + fFin.getMinutes().toString().padStart(2, '0'),
@@ -359,6 +406,35 @@ export class CalendarioSemanalComponent implements OnInit {
         this.modalService.open(mensaje, 'error');
       }
     });
+  }
+
+  crearDeTodosFormas() {
+    if (this.payloadPendiente) {
+      this.ejecutarGuardado(this.payloadPendiente);
+    }
+  }
+
+  cerrarModalConflicto() {
+    this.modalConflictoAbierto = false;
+    this.conflictos = [];
+    this.payloadPendiente = null;
+  }
+
+  // ===== PERFORMANCE OPTIMIZATION: TrackBy Functions =====
+  trackByTaskId(index: number, task: any): number {
+    return task?.id_actividad || index;
+  }
+
+  trackByDocenteId(index: number, docente: any): number {
+    return docente?.id_usuario || index;
+  }
+
+  trackByDayIndex(index: number): number {
+    return index;
+  }
+
+  trackByConflictId(index: number, conflict: any): number {
+    return conflict?.id_usuario || index;
   }
 
   confirmarImportarWeb() {

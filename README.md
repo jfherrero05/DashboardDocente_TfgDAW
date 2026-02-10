@@ -34,13 +34,33 @@ El sistema utiliza una arquitectura **Full Stack** separando claramente el Front
 
 ## ✨ Características Principales
 
-- **📅 Calendario Avanzado**: Vistas mensual y semanal sincronizadas.
-- **📝 Gestión de Tareas**: CRUD completo de actividades evaluables.
-- **� Detección de Conflictos**: Algoritmo inteligente que impide reservar la misma aula dos veces.
-- **� Sistema de Menciones**: Etiqueta a otros docentes en las tareas.
-- **🌗 Modo Oscuro**: Interfaz adaptativa con persistencia de usuario.
-- **📂 Importación Inteligente**: Carga masiva desde Excel y scraping web.
-- **🔐 Seguridad JWT**: Autenticación robusta y protección de rutas.
+### Gestión y Visualización
+
+- **📅 Calendario Avanzado**: Vistas mensual y semanal sincronizadas con navegación intuitiva.
+- **📝 Gestión de Tareas**: CRUD completo de actividades evaluables con formularios optimizados.
+- **🎨 Colores Personalizables (NUEVO)**: Asigna colores únicos a cada tarea para mejorar la organización visual del calendario.
+- **🌗 Modo Oscuro**: Interfaz adaptativa con persistencia de preferencias de usuario.
+
+### Colaboración y Coordinación
+
+- **👥 Sistema de Menciones**: Etiqueta a otros docentes en las tareas para trabajo colaborativo.
+- **⚠️ Validación de Disponibilidad (NUEVO)**: Detecta automáticamente conflictos de horario cuando mencionas a profesores ya ocupados, mostrando un modal informativo que permite decidir si proceder o cancelar.
+
+### Optimización de Recursos
+
+- **🚪 Detección de Conflictos de Aulas**: Algoritmo inteligente que previene la reserva simultánea del mismo espacio.
+- **🔍 Búsqueda de Aulas Disponibles**: Encuentra rápidamente aulas libres en un rango horario específico.
+
+### Importación y Carga Masiva
+
+- **📂 Importación desde Excel/CSV**: Carga masiva de tareas y horarios completos desde archivos estructurados.
+- **🌐 Scraping Web**: Importa horarios directamente desde páginas web.
+
+### Seguridad
+
+- **🔐 Autenticación JWT**: Sistema robusto de autenticación con tokens seguros.
+- **🔒 Aislamiento de Datos**: Cada usuario solo ve sus propias tareas y aquellas donde ha sido mencionado.
+- **🛡️ Interceptor HTTP**: Gestión automática de tokens y cierre de sesión ante expiración.
 
 ---
 
@@ -139,8 +159,76 @@ El proyecto sigue una arquitectura profesional escalable:
    │   └── shared/         # Componentes reutilizables
 ```
 
+---
+
+## 📖 Documentación Completa
+
+Para información más detallada sobre el proyecto, consulta los siguientes documentos:
+
+- **[Manual de Usuario e Instalación](./Manual_Usuario_Instalacion.md)**: Guía completa para usuarios finales y administradores del sistema.
+- **[RA4 - Calidad y Seguimiento](./RA4_Calidad_Seguimiento.md)**: Indicadores de calidad, registro de incidencias y procedimientos de evaluación.
+- **[Permisos y Licencias](./Permisos_Licencias.md)**: Información sobre dependencias y licencias de software utilizadas.
+
+### Estructura de Base de Datos
+
+El esquema completo de la base de datos se encuentra en:
+
+- `Dashboard_Backend/init.sql` - Script de inicialización con estructura y datos de prueba
+
+---
+
+## 🎯 Nuevas Funcionalidades (Febrero 2026)
+
+### Colores Personalizables 🎨
+
+Cada tarea puede tener un color único que se muestra como un borde lateral en el calendario. Esto facilita la identificación visual de asignaturas, tipos de actividad o prioridades.
+
+**Implementación:**
+
+- Backend: Columna `color` en tabla `actividad_evaluable`
+- Frontend: Selector de color en formularios de creación/edición
+
+### Validación de Disponibilidad de Profesores ⚠️
+
+Al crear una tarea mencionando a otros profesores, el sistema verifica automáticamente su disponibilidad:
+
+- Detecta si los profesores mencionados tienen tareas en el mismo horario
+- Muestra un modal con información detallada de los conflictos
+- Permite al usuario decidir si proceder o modificar la tarea
+
+**Flujo:**
+
+1. Usuario crea tarea con menciones
+2. Sistema valida disponibilidad automáticamente
+3. Si hay conflicto → Modal informativo con opciones
+4. Si no hay conflicto → Creación directa
+
+---
+
+## 🔧 Tecnologías y Herramientas Adicionales
+
+- **bcryptjs**: Encriptación de contraseñas
+- **jsonwebtoken**: Generación y validación de JWT
+- **cheerio**: Web scraping de horarios
+- **xlsx**: Procesamiento de archivos Excel
+- **multer**: Gestión de subida de archivos
+
+---
+
 ## 🤝 Contribución
 
 Las contribuciones son bienvenidas. Por favor, abre un issue primero para discutir lo que te gustaría cambiar.
 
 ---
+
+## 📝 Notas de Seguridad
+
+Para entornos de producción:
+
+- Configura variables de entorno para credenciales sensibles
+- Usa HTTPS para todas las comunicaciones
+- Revisa y actualiza la configuración de CORS según tus necesidades
+
+---
+
+**Desarrollado como Proyecto Intermodular - 2026** 🎓

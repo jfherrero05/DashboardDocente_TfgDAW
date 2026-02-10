@@ -288,7 +288,8 @@
   border-bottom: 1px solid #e0e0e0;
   position: relative;
   background-color: #fff;
-  min-height: 100px;
+  height: 120px; /* Fixed height instead of min-height */
+  overflow: hidden; /* Hide overflow */
   transition: background 0.1s;
 }
 

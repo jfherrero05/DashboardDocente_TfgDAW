@@ -53,4 +53,8 @@ export class CalendarService {
   getDocentes(): Observable<any[]> {
       return this.http.get<any[]>(`${this.apiUrl}/usuarios`);
   }
+
+  checkTeacherAvailability(data: any): Observable<any> {
+      return this.http.post(`${this.apiUrl}/actividades-evaluables/check-teacher-availability`, data);
+  }
 }
